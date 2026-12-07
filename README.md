@@ -13,6 +13,44 @@ Bulk tumor cohorts provide matched genotype and expression across hundreds of pa
 > [!IMPORTANT]
 > **scOPE does not call mutant alleles.** A scOPE score ranks cells by similarity to a bulk-derived, driver-associated transcriptional program. It is evidence about phenotype—not proof that an individual cell carries the mutation.
 
+## How scOPE works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/figures/scOPE_overview_dark.png">
+    <img src="assets/figures/scOPE_overview_light.png" alt="scOPE overview. A, learn in bulk: bulk tumors with driver labels are standardized and factorized by truncated SVD, and one penalized model per driver is tuned and evaluated on held-out tumors, giving one frozen gene-weight vector per driver. B, score single cells: single-cell counts from the same cancer type are aligned without labels and projected through the frozen weights, giving a score per cell for each driver program. C, evaluate: scores are read at the bulk, gene-content, patient, cell, group and karyotype levels, not as allele calls." width="900">
+  </picture>
+</p>
+
+scOPE runs in three stages, which correspond to panels A–C of the figure.
+
+1. **Learn in bulk (A).** For one cancer type, scOPE standardizes bulk tumor expression and factorizes it with a truncated SVD (`k = 30` in the manuscript). It then fits one penalized model per driver to tumor-level mutation labels in that latent space, tuned and evaluated on held-out tumors (AUROC, AUPRC, null comparisons and confidence intervals). Each driver yields a single frozen gene-weight vector, `w = V_k β`.
+2. **Score single cells (B).** A target scRNA-seq cohort of the same cancer type is gene-matched to the bulk feature space, aligned gene by gene without labels, and projected through the unchanged bulk loadings. Every cell receives one continuous score per driver program. No single-cell genotype is used for fitting.
+3. **Evaluate (C).** Scores are read at the levels the data can support: replication and baselines in bulk, gene-set content and the malignancy axis, patient-level comparisons of malignant cells, cells with measured genotypes (against their detection ceilings), clusters and clone trees, and agreement with copy number.
+
+### What scOPE gives you
+
+- A fitted, reusable bulk-to-single-cell projection for each cancer type.
+- One continuous driver-program score per cell and driver.
+- Interpretable latent factors and signed gene loadings.
+- Cross-validated bulk metrics, calibration and permutation diagnostics, component ablations, SHAP summaries, and gene-program tables.
+- A natural interface for comparing transferred programs with cell state, treatment time, spatial context, mutation-transcript evidence, or inferred CNV.
+
+### When to use scOPE
+
+scOPE is a good fit when:
+
+- you have a bulk cohort with matched expression and driver genotypes (for example TCGA or BeatAML) and scRNA-seq from the same cancer type in which per-cell genotypes are absent or sparse;
+- you want to rank patients, clusters, clones or cells by how strongly they express the program associated with a driver, or follow that program across cell states, time points, treatments or spatial context;
+- you need a fixed, interpretable linear map (signed gene weights) that can be applied to new cohorts without refitting.
+
+Use it with care, or choose another method, when:
+
+- **you need per-cell mutation calls.** Scores measure similarity to mutant tumors, not allele status. Use direct genotyping or mutation-transcript evidence for that.
+- **the bulk model is weak.** If a driver has little expression signature in bulk (low out-of-fold AUROC), its transferred scores carry little information. Check bulk performance first.
+- **the cohorts do not match.** Models are cancer-type specific, and genes missing from the target contribute only the source mean, so a different tissue or a small shared gene panel weakens the transfer.
+- **the driver coincides with a subtype.** A high score can then reflect the subtype rather than the mutation. Separating the two requires within-patient comparisons with informative genotypes.
+
 ## Reproduce the December 2026 preprint
 
 The 0.3.0 paper command redraws main and supplementary figures, ranks genes by signed model weight and target contribution, and compares methods within informative patients. An experimental bulk-expression benchmark supports karyotype labels and drug-response assays. See the [commands and evaluation contract](examples/preprint/ANALYSIS.md).
@@ -103,16 +141,6 @@ scOPE gene-matches the target cohort to the fitted bulk feature space and applie
 </p>
 
 The archived reference analysis reports a signed linear score (intercept plus the weighted latent coordinates). Target cells supply the per-gene moments used for alignment. Missing genes contribute the source mean in standardized space. The general package API also returns sigmoid-transformed scores under its historical column names.
-
-## What scOPE gives you
-
-- A fitted, reusable bulk-to-single-cell projection for each cancer type.
-- One continuous driver-program score per cell and driver.
-- Interpretable latent factors and signed gene loadings.
-- Cross-validated bulk metrics, calibration and permutation diagnostics, component ablations, SHAP summaries, and gene-program tables.
-- A natural interface for comparing transferred programs with cell state, treatment time, spatial context, mutation-transcript evidence, or inferred CNV.
-
----
 
 ## Installation
 
