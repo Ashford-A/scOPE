@@ -7,7 +7,7 @@ The paper uses bulk tumors with mutation labels to learn signed gene weights. A 
 Run these commands from the repository root in a Python 3.11 or 3.12 environment. The same commands work in PowerShell and a POSIX shell.
 
 ```sh
-python -m pip install -r examples/preprint/requirements.txt
+python -m pip install -r examples/preprint/requirements.txt -e ".[paper]"
 python examples/preprint/paper.py figure
 ```
 

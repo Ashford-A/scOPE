@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+Added the scope-paper command for manuscript figures, signed gene contributions and matched within-patient evaluation. Experimental bulk phenotype models support recorded karyotypes, binary outcomes and numeric drug assays, including a public NCI-60 example.
+
 ## 0.2.1
 
 Align gene statistics and projection columns by identifier for unsorted panels and use the selected expression layer during projection. Refit the single-cell alignment when changing the shared panel. The preprint examples use the archived v2.1.2 analysis code.

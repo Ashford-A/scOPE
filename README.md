@@ -15,6 +15,8 @@ Bulk tumor cohorts provide matched genotype and expression across hundreds of pa
 
 ## Reproduce the December 2026 preprint
 
+The 0.3.0 paper command redraws main and supplementary figures, ranks genes by signed model weight and target contribution, and compares methods within informative patients. An experimental bulk-expression benchmark supports karyotype labels and drug-response assays. See the [commands and evaluation contract](examples/preprint/ANALYSIS.md).
+
 Read [Reading driver-mutation expression programs learned from bulk tumors in single cells (bioRxiv v4)](https://www.biorxiv.org/content/10.64898/2026.07.24.740598v4). The [reproduction guide](https://github.com/Ashford-A/scOPE/tree/main/examples/preprint) includes a one-command plot from the supplementary workbook, public dataset preparation and a scoring example for your own cancer cohort. The [versioned analysis archive](https://doi.org/10.5281/zenodo.24805405) holds the exact suite (2.1.2) and result tables.
 
 ![Diagnosis patient scores in GSE185991](https://raw.githubusercontent.com/Ashford-A/scOPE/main/assets/figures/npm1-patients.svg)
