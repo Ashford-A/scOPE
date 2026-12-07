@@ -1,12 +1,11 @@
-{% set version = "0.2.0" %}
+{% set version = "0.2.1" %}
 
 package:
   name: scope-bio
   version: {{ version }}
 
 source:
-  url: https://pypi.io/packages/source/s/scope-bio/scope_bio-{{ version }}.tar.gz
-  sha256: 538b770be9dce916d9757e92a032b42d2f15e9d9242dbb1f76da562dacb68131
+  path: ..
 
 build:
   noarch: python
@@ -44,7 +43,7 @@ about:
   home: https://github.com/Ashford-A/scOPE
   dev_url: https://github.com/Ashford-A/scOPE
   doc_url: https://github.com/Ashford-A/scOPE#readme
-  summary: 'scOPE: single-cell Oncological Prediction Explorer — transfer-learning from bulk RNA-seq to predict per-cell mutation probabilities in scRNA-seq.'
+  summary: 'scOPE: single-cell Oncological Prediction Explorer — score bulk-derived driver-associated expression programs in single cells.'
   license: MIT
   license_file: LICENSE
 

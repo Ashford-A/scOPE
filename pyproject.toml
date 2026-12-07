@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scope-bio"
-version = "0.2.0"
-description = "scOPE: single-cell Oncological Prediction Explorer — transfer-learning from bulk RNA-seq to predict per-cell mutation probabilities in scRNA-seq."
+version = "0.2.1"
+description = "scOPE: single-cell Oncological Prediction Explorer — score bulk-derived driver-associated expression programs in single cells."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [

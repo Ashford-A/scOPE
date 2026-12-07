@@ -87,3 +87,34 @@ class TestSingleCellPipeline:
         sc_pipe.fit(adata_bulk_pp, adata_sc_partial)
         result = sc_pipe.transform(adata_sc_partial)
         assert result.n_obs == 50
+
+
+@pytest.mark.parametrize("target_layer", [None, "counts"])
+def test_unsorted_bulk_alignment(adata_bulk, adata_sc, mutation_labels, target_layer):
+    """Compare with explicit named-gene alignment and projection in model order."""
+    from scipy import sparse
+
+    bulk = adata_bulk[:, ::-1].copy()
+    model = BulkPipeline(n_components=5)
+    model.fit(bulk, mutation_labels)
+    pp = model.preprocessor_.transform(bulk)
+    if target_layer:
+        adata_sc = adata_sc.copy()
+        adata_sc.layers[target_layer] = adata_sc.X.copy()
+        adata_sc.X = adata_sc.X * 0
+    sc = SingleCellPipeline(
+        model, alignment_method="moment_matching", layer=target_layer
+    )
+    sc.fit(pp, adata_sc)
+    observed = sc.transform(adata_sc).obsm[model.obsm_key_]
+    target = sc.sc_preprocessor_.transform(adata_sc)
+    names = sorted(set(model.gene_names_) & set(target.var_names))
+    aligned = sc.aligner_.transform(target[:, names].copy())
+    matrix = np.zeros((aligned.n_obs, len(model.gene_names_)), dtype=np.float32)
+    columns = [model.gene_names_.index(g) for g in names]
+    values = aligned.layers[target_layer] if target_layer else aligned.X
+    matrix[:, columns] = values.toarray() if sparse.issparse(values) else values
+    from anndata import AnnData
+
+    expected = model.decomposer_.transform(AnnData(matrix)).obsm[model.obsm_key_]
+    np.testing.assert_allclose(observed, expected, atol=1e-5)

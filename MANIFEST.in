@@ -30,3 +30,6 @@ prune assets
 prune data
 prune parameter_files
 prune scripts
+
+recursive-include examples/preprint *.py *.md *.txt
+include assets/figures/npm1-patients.svg

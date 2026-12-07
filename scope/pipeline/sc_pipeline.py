@@ -124,10 +124,11 @@ class SingleCellPipeline(BaseEstimator):
         self.aligner_ = BulkSCAligner(
             method=self.alignment_method,
             clip_percentile=self.clip_percentile,
-            layer_bulk=self.layer,
+            layer_bulk=self.bulk_pipeline.layer,
             layer_sc_in=self.layer,
             layer_sc_out=self.layer,
         )
+        self.alignment_genes_ = list(adata_bulk_sub.var_names)
         self.aligner_.fit(adata_bulk_sub)
         self.is_fitted_ = True
         log.info("SingleCellPipeline.fit complete.")
@@ -182,7 +183,14 @@ class SingleCellPipeline(BaseEstimator):
         # ── 2. Subset to shared genes (sparse-safe) ───────────────────
         bulk_genes = bp.gene_names_
         sc_genes = list(adata_pp.var_names)
-        shared = [g for g in bulk_genes if g in set(sc_genes)]
+        # fit() uses the sorted gene intersection for its alignment parameters.
+        shared = sorted(set(bulk_genes).intersection(sc_genes))
+        if not shared:
+            raise ValueError("No shared genes between the fitted bulk model and target")
+        if hasattr(self, "alignment_genes_") and shared != self.alignment_genes_:
+            raise ValueError(
+                "Target gene panel changed. Refit SingleCellPipeline on this panel."
+            )
         missing = len(bulk_genes) - len(shared)
         if missing > 0:
             log.warning(
@@ -195,7 +203,7 @@ class SingleCellPipeline(BaseEstimator):
         shared_idx_sc = [gene_idx[g] for g in shared]
 
         # Sparse column slice — never call .toarray() here
-        X_sc = adata_pp.X
+        X_sc = adata_pp.layers[self.layer] if self.layer else adata_pp.X
         X_shared = X_sc[:, shared_idx_sc]
         if not sp.issparse(X_shared):
             X_shared = sp.csr_matrix(X_shared)
@@ -208,13 +216,16 @@ class SingleCellPipeline(BaseEstimator):
 
         # ── 3. Bulk–SC alignment (on shared genes only) ───────────────
         if hasattr(self, "aligner_"):
+            if self.layer:
+                adata_shared.layers[self.layer] = X_shared
             adata_shared = self.aligner_.transform(adata_shared)
-            X_shared = adata_shared.X
+            X_shared = adata_shared.layers[self.layer] if self.layer else adata_shared.X
             if not sp.issparse(X_shared):
                 X_shared = sp.csr_matrix(X_shared)
 
         # ── 4. Zero-pad to full bulk gene universe (sparse COO) ───────
-        shared_idx_bulk = [i for i, g in enumerate(bulk_genes) if g in set(shared)]
+        bulk_index = {g: i for i, g in enumerate(bulk_genes)}
+        shared_idx_bulk = [bulk_index[g] for g in shared]
         n_cells = adata_pp.n_obs
         n_bulk = len(bulk_genes)
 
@@ -232,6 +243,8 @@ class SingleCellPipeline(BaseEstimator):
         adata_aligned.var_names = bulk_genes
         adata_aligned.obs = adata_pp.obs.copy()
 
+        if bp.layer:
+            adata_aligned.layers[bp.layer] = adata_aligned.X
         adata_emb = bp.decomposer_.transform(adata_aligned)
         Z_sc = adata_emb.obsm[bp.obsm_key_]
         log.info(

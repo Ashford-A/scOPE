@@ -174,7 +174,7 @@ class BulkPipeline(BaseEstimator):
         self.obsm_key_ = self.decomposer_.obsm_key
 
         # Store gene names for downstream checks
-        self.gene_names_ = list(adata_bulk.var_names)
+        self.gene_names_ = list(adata_pp.var_names)
 
         # ── 4. Classifiers ────────────────────────────────────────────────
         log.info("Training classifiers (%s).", self.classifier)
