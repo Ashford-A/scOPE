@@ -1,6 +1,6 @@
 # scOPE — single-cell Oncological Prediction Explorer
 
-[![PyPI version](https://img.shields.io/pypi/v/scope-bio?v=0.2.0)](https://pypi.org/project/scope-bio/)
+[![PyPI version](https://img.shields.io/pypi/v/scope-bio)](https://pypi.org/project/scope-bio/)
 [![pypi downloads](https://img.shields.io/pepy/dt/scope-bio?label=pypi%20downloads)](https://pepy.tech/project/scope-bio)
 [![Conda version](https://img.shields.io/conda/vn/conda-forge/scope-bio?cacheSeconds=300)](https://anaconda.org/conda-forge/scope-bio)
 [![conda-forge downloads](https://img.shields.io/conda/dn/conda-forge/scope-bio?label=conda-forge%20downloads&cacheSeconds=300)](https://anaconda.org/conda-forge/scope-bio)
@@ -13,33 +13,15 @@ Bulk tumor cohorts provide matched genotype and expression across hundreds of pa
 > [!IMPORTANT]
 > **scOPE does not call mutant alleles.** A scOPE score ranks cells by similarity to a bulk-derived, driver-associated transcriptional program. It is evidence about phenotype—not proof that an individual cell carries the mutation.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)"
-          srcset="https://raw.githubusercontent.com/Ashford-A/scOPE/main/assets/figures/scOPE_overview_dark.png">
-  <img src="https://raw.githubusercontent.com/Ashford-A/scOPE/main/assets/figures/scOPE_overview_light.png"
-       alt="scOPE bulk-to-single-cell transfer-learning framework"
-       width="100%">
-</picture>
+## Reproduce the December 2026 preprint
 
----
+Read [Reading driver-mutation expression programs learned from bulk tumors in single cells (bioRxiv v4)](https://www.biorxiv.org/content/10.64898/2026.07.24.740598v4). The [reproduction guide](https://github.com/Ashford-A/scOPE/tree/main/examples/preprint) includes a one-command plot from the supplementary workbook, public dataset preparation and a scoring example for your own cancer cohort. The [versioned analysis archive](https://doi.org/10.5281/zenodo.24805405) holds the exact suite (2.1.2) and result tables.
 
-## Framework at a glance
+![Diagnosis patient scores in GSE185991](https://raw.githubusercontent.com/Ashford-A/scOPE/main/assets/figures/npm1-patients.svg)
 
-scOPE separates **learning**, **transfer**, and **interpretation**:
+Each point is the median score of one patient's malignant cells. All ten NPM1-mutated patients ranked above the three NPM1-wild-type patients with monosomy 7. Genotype and subtype coincide in this comparison. In the separate van Galen cohort the four NPM1-mutated patients ranked above all eight others. These results concern **patients**. Within-patient comparisons require informative genotypes from individual cells.
 
-1. **Learn in bulk.** Build a cancer-specific latent representation from bulk RNA-seq with matched driver labels, then train one supervised model per driver.
-2. **Freeze the transfer map.** Preserve the fitted gene order, preprocessing parameters, latent loadings, and classifier parameters.
-3. **Project single cells.** Gene-match and align scRNA-seq to the bulk reference, then map every cell into the fixed bulk-derived latent space—without using single-cell mutation labels or refitting the latent axes.
-4. **Score driver-associated programs.** Apply each frozen driver model to each projected cell to obtain a continuous program score.
-5. **Decide whether to trust the transfer.** The manuscript framework evaluates held-out bulk performance, label-free transfer confidence, direct mutation-transcript support where available, patient-level aggregation, longitudinal behavior, cell-state localization, CNV concordance, and negative controls.
-
-The central question is therefore not *“Can expression predict every mutation?”* It is:
-
-> **Which driver-associated expression programs are reproducible enough in bulk to survive transfer into single cells—and where do those programs localize once transferred?**
-
-Across the manuscript audit, transfer was empirically selective: 158 driver–cancer models were attempted across seven malignancies, 102 met predefined claim-safety criteria, and only 11 reached out-of-fold AUROC ≥ 0.90. scOPE is designed to expose that selectivity rather than hide it.
-
----
+Across seven cancers, 75 of 142 estimable bulk models reached out-of-fold AUROC ≥0.70. The primary cell-transfer analysis used BeatAML with 443 diagnosis patients, all measured source genes, 30 SVD components and a tuned logistic penalty. The original 651-sample model is a separate sensitivity analysis and the source of the reported within-patient TP53 result.
 
 ## Mathematical formulation
 
@@ -118,83 +100,7 @@ scOPE gene-matches the target cohort to the fitted bulk feature space and applie
   </picture>
 </p>
 
-The **unchanged bulk driver classifier** is then applied to every projected cell:
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/sc_score_dark.png">
-    <img src="assets/equations/sc_score_light.png" alt="Cell driver-program score equals sigmoid of the frozen bulk classifier applied to the projected cell" width="830">
-  </picture>
-</p>
-
-This fixed reuse of `V_c,k`, `alpha_d`, and `beta_d` is the transfer-learning step. The target cells enter the bulk-derived coordinate system; the coordinate system is not relearned around the single-cell cohort. The canonical analysis used label-free moment matching while leaving the bulk SVD loadings and classifier parameters fixed.
-
-### 4. Interpret the score correctly
-
-The raw score `s_i,d` answers:
-
-> **How strongly does cell `i` express the bulk-derived transcriptional program associated with driver `d`?**
-
-It is **not automatically** the probability that the cell carries the mutation. Bulk mutation labels can also encode lineage, tumor purity, molecular subtype, co-mutation, or cohort composition. scOPE therefore uses an evidence ladder and supports abstention when transfer evidence is weak.
-
-### 5. Manuscript interpretation layers
-
-<details>
-<summary><strong>Cell-state residualization</strong></summary>
-
-Raw transferred scores can be elevated in healthy cells when a bulk program captures lineage structure shared across assays. The manuscript subtracts the matched healthy-reference median for the cell's canonical state:
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/residual_dark.png">
-    <img src="assets/equations/residual_light.png" alt="Residual score equals raw score minus the median score among matched healthy reference cells in the same cell state" width="1000">
-  </picture>
-</p>
-
-When fewer than 25 same-state reference cells are available, the cohort-wide reference median is used instead. A positive residual indicates program activity above the matched reference baseline; it still does not constitute an allele call.
-
-</details>
-
-<details>
-<summary><strong>Ground-truth-free transfer confidence</strong></summary>
-
-The manuscript combines four label-free properties: bulk transferability (`T`), spatial coherence (`S`), score concentration (`C`), and agreement with an expression-derived CNV axis (`X`).
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/confidence_t_dark.png">
-    <img src="assets/equations/confidence_t_light.png" alt="Transferability component derived from bulk AUROC" width="900">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/confidence_sc_dark.png">
-    <img src="assets/equations/confidence_sc_light.png" alt="Spatial coherence and score concentration components" width="900">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/confidence_x_dark.png">
-    <img src="assets/equations/confidence_x_light.png" alt="CNV agreement component derived from CNV AUROC" width="820">
-  </picture>
-</p>
-
-Available components are combined with a weighted geometric mean:
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/equations/confidence_composite_dark.png">
-    <img src="assets/equations/confidence_composite_light.png" alt="Composite confidence is a weighted geometric mean of available evidence components" width="1000">
-  </picture>
-</p>
-
-The manuscript weights are `w_T = 1`, `w_S = 1.5`, `w_C = 1`, and `w_X = 1`. Confidence is a **triage and abstention signal**, not a posterior genotype probability.
-
-</details>
-
----
+The archived reference analysis reports a signed linear score (intercept plus the weighted latent coordinates). Target cells supply the per-gene moments used for alignment. Missing genes contribute the source mean in standardized space. The general package API also returns sigmoid-transformed scores under its historical column names.
 
 ## What scOPE gives you
 
@@ -234,7 +140,9 @@ pip install -e ".[dev]"
 
 ---
 
-## Quick start
+## General Python API example
+
+This example starts from raw counts. For the manuscript protocol and continuous logit scores, use the [preprint guide](https://github.com/Ashford-A/scOPE/tree/main/examples/preprint).
 
 ```python
 import anndata as ad
@@ -252,7 +160,7 @@ bulk_pipe = BulkPipeline(
     n_components=30,       # paper used 30; user-configurable
     classifier="logistic",    # "logistic" | "random_forest" | "gbm" | "xgboost" | "lightgbm" | "svm" | "mlp"
 )
-bulk_pipe.fit(adata_bulk, mutation_labels, cv=5)
+bulk_pipe.fit(adata_bulk, mutation_labels)
 bulk_pipe.save("models/bulk_pipeline.pkl")
 
 # --- Phase 2: Single cell --------------------------------------------------
@@ -489,19 +397,19 @@ ev.export_gene_program_table(output_dir=Path("figures/"), top_components=10)
 
 The scOPE preprint is available on bioRxiv:
 
-> Ashford, A. J., Lapadat, A., & Demir, E. (2026). **scOPE identifies which driver-associated expression programs transfer from bulk tumors to single cells.** *bioRxiv*. https://doi.org/10.64898/2026.07.24.740598
+> Ashford, A. J., Lapadat, A., & Demir, E. (2026). **Reading driver-mutation expression programs learned from bulk tumors in single cells.** *bioRxiv*. https://doi.org/10.64898/2026.07.24.740598
 
 If you use scOPE in your research, please cite:
 
 ```bibtex
 @article{Ashford2026scOPE,
-  title   = {{scOPE} identifies which driver-associated expression programs transfer from bulk tumors to single cells},
+  title   = {Reading driver-mutation expression programs learned from bulk tumors in single cells},
   author  = {Ashford, Andrew J. and Lapadat, Alex and Demir, Emek},
   journal = {bioRxiv},
   year    = {2026},
   doi     = {10.64898/2026.07.24.740598},
   url     = {https://doi.org/10.64898/2026.07.24.740598},
-  note    = {Preprint updated to v2 August 12, 2026}
+  note    = {Preprint updated to v4 December 4, 2026}
 }
 ```
 
